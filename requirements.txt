@@ -1,0 +1,7 @@
+torch>=1.10
+numpy
+pandas
+scikit-learn
+tqdm
+# political KG construction (kg_construction/)
+spacy>=3.0
