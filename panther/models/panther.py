@@ -17,6 +17,13 @@ class PANther(nn.Module):
         self.encoder = HierarchicalEncoder(d, args.num_head, args.d_hid, args.num_layer, args.dropout,
                                            args.max_words, args.max_sentence)
         self.classifier = nn.Linear(d, num_class)
+        self.init_weights()
+
+    def init_weights(self, initrange: float = 0.5) -> None:
+        self.embeddings.weight.data.uniform_(-initrange, initrange)
+        self.embeddings.weight.data[0].zero_()
+        self.classifier.weight.data.uniform_(-initrange, initrange)
+        self.classifier.bias.data.zero_()
 
     def embed(self, tokens: Tensor) -> Tensor:
         words = self.embeddings(tokens) * math.sqrt(self.embed_size)
