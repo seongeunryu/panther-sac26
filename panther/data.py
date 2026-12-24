@@ -73,3 +73,19 @@ def collate_batch(batch):
     return (torch.tensor(labels, dtype=torch.long),
             torch.tensor(titles, dtype=torch.long),
             torch.tensor(sentences, dtype=torch.long))
+
+
+def class_balanced_sampler(labels: List[int]) -> WeightedRandomSampler:
+    labels = np.asarray(labels)
+    counts = np.bincount(labels)
+    weights = (len(labels) / counts)[labels]
+    return WeightedRandomSampler(torch.as_tensor(weights, dtype=torch.double), num_samples=len(labels))
+
+
+def build_dataloaders(train_df: pd.DataFrame, test_df: pd.DataFrame, vocab: Vocab, args):
+    train_set = ArticleDataset(train_df, vocab, args.max_sentence, args.max_words)
+    test_set = ArticleDataset(test_df, vocab, args.max_sentence, args.max_words)
+    train_loader = DataLoader(train_set, batch_size=args.batch_size, sampler=class_balanced_sampler(train_set.labels),
+                              collate_fn=collate_batch)
+    test_loader = DataLoader(test_set, batch_size=args.batch_size, shuffle=False, collate_fn=collate_batch)
+    return train_loader, test_loader
