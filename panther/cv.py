@@ -1,4 +1,5 @@
 import numpy as np
+import pandas as pd
 from sklearn.model_selection import StratifiedKFold
 
 from .data import build_dataloaders, load_dataset
@@ -22,6 +23,11 @@ def run_cross_validation(args, device):
     results, total_time = [], 0.0
     for fold_idx, (train_idx, test_idx) in enumerate(skf.split(df, df["label"]), start=1):
         train_df, test_df = df.iloc[train_idx], df.iloc[test_idx]
+        if args.use_aug:
+            if aug_df is None:
+                raise FileNotFoundError("augmented data for {} not found".format(args.dataset))
+            # aug file is row-aligned with the original, so only train rows are added
+            train_df = pd.concat([train_df, aug_df.iloc[train_idx]], ignore_index=True)
         logger.info("Fold %d: train %d, test %d", fold_idx, len(train_df), len(test_df))
 
         # vocab from the training split only
