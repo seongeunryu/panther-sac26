@@ -1,0 +1,28 @@
+import math
+
+from torch import Tensor, nn
+
+from .cross_party import CrossPartyKnowledgeEncoder
+from .encoder import HierarchicalEncoder
+
+
+class PANther(nn.Module):
+
+    def __init__(self, vocab_size: int, num_class: int, knowledge, args):
+        super().__init__()
+        d = args.embed_size
+        self.embed_size = d
+        self.embeddings = nn.Embedding(vocab_size, d, padding_idx=0)
+        self.knowledge_encoder = CrossPartyKnowledgeEncoder(knowledge, d, args.dropout)
+        self.encoder = HierarchicalEncoder(d, args.num_head, args.d_hid, args.num_layer, args.dropout,
+                                           args.max_words, args.max_sentence)
+        self.classifier = nn.Linear(d, num_class)
+
+    def embed(self, tokens: Tensor) -> Tensor:
+        words = self.embeddings(tokens) * math.sqrt(self.embed_size)
+        return self.knowledge_encoder(words, tokens)
+
+    def forward(self, titles: Tensor, sentences: Tensor) -> Tensor:
+        # titles: [B, K], sentences: [B, S, K]
+        doc = self.encoder(self.embed(titles), titles.ne(0), self.embed(sentences), sentences.ne(0))
+        return self.classifier(doc)  # Eq. (13), softmax in the loss
