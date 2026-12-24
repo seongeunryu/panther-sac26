@@ -46,3 +46,34 @@ def split_sentences(tokens: List[str]) -> List[List[str]]:
     if current:
         sentences.append(current)
     return sentences
+
+
+class Vocab:
+    # 0: <pad>, 1: <unk>, 2: <sep>
+
+    def __init__(self, itos: List[str]):
+        self.itos = list(itos)
+        self.stoi: Dict[str, int] = {tok: i for i, tok in enumerate(self.itos)}
+        self.pad_index = self.stoi[PAD]
+        self.unk_index = self.stoi[UNK]
+
+    @classmethod
+    def build(cls, token_iter: Iterable[List[str]], min_freq: int = 1) -> "Vocab":
+        counter = Counter()
+        for tokens in token_iter:
+            counter.update(tokens)
+        words = sorted((w for w, c in counter.items() if c >= min_freq and w not in SPECIALS),
+                       key=lambda w: (-counter[w], w))
+        return cls(SPECIALS + words)
+
+    def __len__(self) -> int:
+        return len(self.itos)
+
+    def __getitem__(self, token: str) -> int:
+        return self.stoi.get(token, self.unk_index)
+
+    def __contains__(self, token: str) -> bool:
+        return token in self.stoi
+
+    def lookup_indices(self, tokens: List[str]) -> List[int]:
+        return [self[t] for t in tokens]
