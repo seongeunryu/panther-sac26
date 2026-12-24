@@ -56,6 +56,6 @@ def train_fold(model, train_loader, test_loader, args, device, fold_idx: int = 1
         result = evaluate(model, test_loader, device)
         logger.info("Fold %2d | Epoch %3d | Loss %.4f | TrainAcc %.4f | TestAcc %.4f | TestF1 %.4f | %.1fs",
                     fold_idx, epoch, loss, train_acc, result["acc"], result["f1"], time.time() - epoch_start)
-        if result["acc"] > best["acc"]:
-            best = result
+        if (result["acc"], result["f1"]) > (best["acc"], best["f1"]):
+            best = dict(result, epoch=epoch)
     return best, time.time() - start
