@@ -1,3 +1,4 @@
+import glob
 import os
 from dataclasses import dataclass
 from typing import List, Optional
@@ -47,7 +48,13 @@ def read_entity_dict(path: str, common: bool = False) -> List[str]:
 
 def _embedding_path(kg_path: str, prefix: str, kge: str, dim: int) -> Optional[str]:
     path = os.path.join(kg_path, "{}.{}.{}".format(prefix, kge, dim), "entity_embedding.npy")
-    return path if os.path.exists(path) else None
+    if os.path.exists(path):
+        return path
+    candidates = sorted(glob.glob(os.path.join(kg_path, "{}.*.{}".format(prefix, dim), "entity_embedding.npy")))
+    if candidates:
+        logger.warning("%s not found, using %s", path, candidates[0])
+        return candidates[0]
+    return None
 
 
 def align_to_vocab(entities: List[str], embeddings: np.ndarray, vocab: Vocab) -> torch.Tensor:
