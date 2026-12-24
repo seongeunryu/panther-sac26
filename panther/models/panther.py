@@ -1,5 +1,6 @@
 import math
 
+import torch
 from torch import Tensor, nn
 
 from .cross_party import CrossPartyKnowledgeEncoder
@@ -33,3 +34,10 @@ class PANther(nn.Module):
         # titles: [B, K], sentences: [B, S, K]
         doc = self.encoder(self.embed(titles), titles.ne(0), self.embed(sentences), sentences.ne(0))
         return self.classifier(doc)  # Eq. (13), softmax in the loss
+
+    @torch.no_grad()
+    def gate_values(self, tokens: Tensor) -> Tensor:
+        # theta of each entity word (1: conservative, 0: liberal)
+        _, theta = self.knowledge_encoder.encode(tokens)
+        mask = self.knowledge_encoder.entity_mask[tokens]
+        return theta.squeeze(-1)[mask]
