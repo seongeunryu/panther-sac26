@@ -1,3 +1,4 @@
+import os
 import time
 
 import torch
@@ -40,6 +41,13 @@ def train_one_epoch(model, loader, optimizer, criterion, device, max_grad_norm: 
     return total_loss / max(len(loader), 1), correct / max(count, 1)
 
 
+def save_checkpoint(model, args, fold_idx: int) -> str:
+    os.makedirs(args.model_dir, exist_ok=True)
+    path = os.path.join(args.model_dir, "{}_{}_fold{}.pt".format(args.model, args.dataset.lower(), fold_idx))
+    torch.save(model.state_dict(), path)
+    return path
+
+
 def train_fold(model, train_loader, test_loader, args, device, fold_idx: int = 1):
     model = model.to(device)
     criterion = nn.CrossEntropyLoss()
@@ -58,4 +66,6 @@ def train_fold(model, train_loader, test_loader, args, device, fold_idx: int = 1
                     fold_idx, epoch, loss, train_acc, result["acc"], result["f1"], time.time() - epoch_start)
         if (result["acc"], result["f1"]) > (best["acc"], best["f1"]):
             best = dict(result, epoch=epoch)
+            if args.save_model:
+                save_checkpoint(model, args, fold_idx)
     return best, time.time() - start
