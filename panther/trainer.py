@@ -1,6 +1,7 @@
 import time
 
 import torch
+from sklearn.metrics import f1_score
 from torch import nn
 
 from .utils import get_logger
@@ -11,13 +12,13 @@ logger = get_logger()
 @torch.no_grad()
 def evaluate(model, loader, device):
     model.eval()
-    correct, count = 0, 0
+    y_true, y_pred = [], []
     for labels, titles, sentences in loader:
-        labels, titles, sentences = labels.to(device), titles.to(device), sentences.to(device)
-        preds = model(titles, sentences).argmax(dim=1)
-        correct += (preds == labels).sum().item()
-        count += labels.size(0)
-    return {"acc": correct / max(count, 1)}
+        titles, sentences = titles.to(device), sentences.to(device)
+        y_pred += model(titles, sentences).argmax(dim=1).tolist()
+        y_true += labels.tolist()
+    acc = sum(int(t == p) for t, p in zip(y_true, y_pred)) / max(len(y_true), 1)
+    return {"acc": acc, "f1": f1_score(y_true, y_pred, average="macro", zero_division=0)}
 
 
 def train_one_epoch(model, loader, optimizer, criterion, device):
@@ -43,13 +44,13 @@ def train_fold(model, train_loader, test_loader, args, device, fold_idx: int = 1
     optimizer = torch.optim.AdamW(model.parameters(), lr=args.learning_rate, weight_decay=args.weight_decay)
 
     start = time.time()
-    best = {"acc": 0.0}
+    best = {"acc": 0.0, "f1": 0.0}
     for epoch in range(1, args.num_epochs + 1):
         epoch_start = time.time()
         loss, train_acc = train_one_epoch(model, train_loader, optimizer, criterion, device)
         result = evaluate(model, test_loader, device)
-        logger.info("Fold %2d | Epoch %3d | Loss %.4f | TrainAcc %.4f | TestAcc %.4f | %.1fs",
-                    fold_idx, epoch, loss, train_acc, result["acc"], time.time() - epoch_start)
+        logger.info("Fold %2d | Epoch %3d | Loss %.4f | TrainAcc %.4f | TestAcc %.4f | TestF1 %.4f | %.1fs",
+                    fold_idx, epoch, loss, train_acc, result["acc"], result["f1"], time.time() - epoch_start)
         if result["acc"] > best["acc"]:
             best = result
     return best, time.time() - start
