@@ -28,9 +28,30 @@ This repository provides an implementation of *PANther* as described in the pape
 | # of relations | 10,703 | 32,492 | 36,254 |
 | Political perspectives | Both | Liberal | Conservative |
 
-## Code Availability
+## Usage
 
-We are currently organizing and cleaning the codebase for public release. The source code, pre-trained embeddings, and datasets will be made available in this repository soon. 
+```
+pip install -r requirements.txt
+```
+
+Train and evaluate with 10-fold cross validation:
+
+```
+python main.py --dataset SEMEVAL --model PANther --kge CompoundE --embed_size 512
+```
+
+- `--model`: `PANther`, `PANther-PKG` (common KG only), `PANther-CPA` (concatenation instead of cross-party attention)
+- `--dataset`: `SEMEVAL`, `ALLSIDES-S`, `ALLSIDES-L`
+- `--use_aug`: add augmented articles of the training fold
+- `--save_model`: save the best checkpoint of each fold
+
+Other options are in `panther/config.py`.
+
+Tests:
+
+```
+python -m unittest discover -s tests -t .
+```
 
 ## Citation
 
