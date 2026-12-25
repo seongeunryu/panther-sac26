@@ -3,8 +3,14 @@ import math
 import torch
 from torch import Tensor, nn
 
-from .cross_party import CrossPartyKnowledgeEncoder
+from .cross_party import CommonKnowledgeEncoder, ConcatKnowledgeEncoder, CrossPartyKnowledgeEncoder
 from .encoder import HierarchicalEncoder
+
+KNOWLEDGE_ENCODERS = {
+    "PANther": CrossPartyKnowledgeEncoder,
+    "PANther-PKG": CommonKnowledgeEncoder,
+    "PANther-CPA": ConcatKnowledgeEncoder,
+}
 
 
 class PANther(nn.Module):
@@ -14,7 +20,8 @@ class PANther(nn.Module):
         d = args.embed_size
         self.embed_size = d
         self.embeddings = nn.Embedding(vocab_size, d, padding_idx=0)
-        self.knowledge_encoder = CrossPartyKnowledgeEncoder(knowledge, d, args.dropout)
+        encoder_cls = KNOWLEDGE_ENCODERS[getattr(args, "model", "PANther")]
+        self.knowledge_encoder = encoder_cls(knowledge, d, args.dropout)
         self.encoder = HierarchicalEncoder(d, args.num_head, args.d_hid, args.num_layer, args.dropout,
                                            args.max_words, args.max_sentence)
         self.classifier = nn.Linear(d, num_class)
@@ -38,6 +45,8 @@ class PANther(nn.Module):
     @torch.no_grad()
     def gate_values(self, tokens: Tensor) -> Tensor:
         # theta of each entity word (1: conservative, 0: liberal)
+        if not isinstance(self.knowledge_encoder, CrossPartyKnowledgeEncoder):
+            raise ValueError("gate_values is only defined for PANther")
         _, theta = self.knowledge_encoder.encode(tokens)
         mask = self.knowledge_encoder.entity_mask[tokens]
         return theta.squeeze(-1)[mask]

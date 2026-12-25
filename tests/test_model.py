@@ -77,6 +77,21 @@ class PANtherTest(unittest.TestCase):
         self.assertIsNotNone(model.knowledge_encoder.gate.gate.weight.grad)
         self.assertIsNone(model.knowledge_encoder.common.weight.grad)
 
+    def test_ablations(self):
+        tokens = torch.tensor([[1, 4, 6, 11, 0, 0]])
+        for name in ("PANther-PKG", "PANther-CPA"):
+            args = get_args(["--model", name, "--embed_size", str(D), "--max_words", "6",
+                             "--max_sentence", "3", "--d_hid", "32"])
+            model = PANther(V, 2, dummy_knowledge(), args).eval()
+            words = model.embeddings(tokens) * D ** 0.5
+            changed = (model.embed(tokens) - words).abs().sum(-1).ne(0)[0].tolist()
+            # PKG: common rows 5-9 only, CPA: any KG row
+            expected = [False, False, True, False, False, False] if name == "PANther-PKG" \
+                else [False, True, True, True, False, False]
+            self.assertEqual(changed, expected)
+            logits = model(tokens, tokens.unsqueeze(1).repeat(1, 3, 1))
+            self.assertEqual(tuple(logits.shape), (1, 2))
+
 
 if __name__ == "__main__":
     unittest.main()
