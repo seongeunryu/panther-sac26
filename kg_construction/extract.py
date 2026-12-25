@@ -15,7 +15,13 @@ def load_nlp(model: str = "en_core_web_sm"):
 
 
 def entity_name(ent) -> str:
-    return "_".join(ent.text.split())
+    # "the Republican Party's" and "Republican Party" -> Republican_Party
+    words = ent.text.replace("\u2019", "'").split()
+    if words and words[0].lower() == "the":
+        words = words[1:]
+    if words and words[-1].endswith("'s"):
+        words[-1] = words[-1][:-2]
+    return "_".join(w for w in words if w)
 
 
 def _ancestors(token):

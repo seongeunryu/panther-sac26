@@ -4,7 +4,7 @@ import unittest
 
 from kg_construction.clean import clean_triplets
 from kg_construction.export import export_kg, sample_for_check
-from kg_construction.extract import sentence_triplets
+from kg_construction.extract import entity_name, sentence_triplets
 
 
 class _Tok:
@@ -41,6 +41,13 @@ class TestKG(unittest.TestCase):
     def test_sentence_triplets(self):
         self.assertEqual(sentence_triplets(_sentence()),
                          [("Joe_Biden", "criticize", "Republican_Party")])
+
+    def test_entity_name(self):
+        class E:
+            def __init__(self, text):
+                self.text = text
+        for text in ("the Republican Party's", "Republican  Party", "The Republican Party\u2019s"):
+            self.assertEqual(entity_name(E(text)), "Republican_Party")
 
     def test_clean(self):
         x = [("A_B", "visit", "C_D")] * 3 + [("A_B", "visit", "E_F")] * 2 \
