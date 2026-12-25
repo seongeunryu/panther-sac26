@@ -16,6 +16,17 @@ def build_vocab(df) -> Vocab:
     return Vocab.build(tokenize(t) for t in df["title"].tolist() + df["text"].tolist())
 
 
+def select_aug_rows(df, aug_df, train_idx, test_idx):
+    # row-aligned aug file: take the train rows
+    if len(aug_df) == len(df) and (aug_df["title"].values == df["title"].values).all():
+        return aug_df.iloc[train_idx]
+    # otherwise match by title, and drop anything that also appears in the test split
+    train_titles = set(df["title"].iloc[train_idx])
+    test_titles = set(df["title"].iloc[test_idx])
+    keep = aug_df["title"].isin(train_titles) & ~aug_df["title"].isin(test_titles)
+    return aug_df[keep]
+
+
 def run_cross_validation(args, device):
     df, aug_df, num_class = load_dataset(args.dataset, args.data_path)
     skf = StratifiedKFold(n_splits=args.k_folds, shuffle=True, random_state=args.seed)
@@ -26,8 +37,7 @@ def run_cross_validation(args, device):
         if args.use_aug:
             if aug_df is None:
                 raise FileNotFoundError("augmented data for {} not found".format(args.dataset))
-            # aug file is row-aligned with the original, so only train rows are added
-            train_df = pd.concat([train_df, aug_df.iloc[train_idx]], ignore_index=True)
+            train_df = pd.concat([train_df, select_aug_rows(df, aug_df, train_idx, test_idx)], ignore_index=True)
         logger.info("Fold %d: train %d, test %d", fold_idx, len(train_df), len(test_df))
 
         # vocab from the training split only
