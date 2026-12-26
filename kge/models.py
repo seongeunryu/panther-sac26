@@ -69,4 +69,39 @@ class RotatE(KGEModel):
         return self.gamma - torch.stack([re, im]).norm(dim=0).sum(dim=-1)
 
 
-MODELS = {"TransE": TransE, "RotatE": RotatE}
+class HAKE(KGEModel):
+    # entity: [phase; modulus], relation: [phase; modulus; bias]
+    rel_mult = 3
+
+    def __init__(self, num_entity, num_relation, dim, gamma=12.0, epsilon=2.0,
+                 modulus_weight: float = 1.0, phase_weight: float = 0.5):
+        super().__init__(num_entity, num_relation, dim, gamma, epsilon)
+        h = self.hidden
+        with torch.no_grad():
+            self.relation_embedding[:, h:2 * h] = 1.0
+            self.relation_embedding[:, 2 * h:] = 0.0
+        self.modulus_weight = nn.Parameter(torch.tensor([modulus_weight]))
+        self.phase_weight = nn.Parameter(torch.tensor([phase_weight * self.embedding_range]))
+
+    @property
+    def hidden(self) -> int:
+        return self.dim // 2
+
+    def score(self, h, r, t):
+        phase_h, mod_h = h.chunk(2, dim=-1)
+        phase_r, mod_r, bias_r = r.chunk(3, dim=-1)
+        phase_t, mod_t = t.chunk(2, dim=-1)
+
+        scale = self.embedding_range / math.pi
+        phase_h, phase_r, phase_t = phase_h / scale, phase_r / scale, phase_t / scale
+
+        mod_r = mod_r.abs()
+        bias_r = bias_r.clamp(max=1)
+        bias_r = torch.maximum(bias_r, -mod_r)
+
+        r_score = mod_h * (mod_r + bias_r) - mod_t * (1 - bias_r)
+        p_score = torch.sin((phase_h + phase_r - phase_t) / 2).abs().sum(dim=-1)
+        return self.gamma - (self.phase_weight * p_score + self.modulus_weight * r_score.norm(dim=-1))
+
+
+MODELS = {"TransE": TransE, "RotatE": RotatE, "HAKE": HAKE}
