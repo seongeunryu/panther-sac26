@@ -104,4 +104,27 @@ class HAKE(KGEModel):
         return self.gamma - (self.phase_weight * p_score + self.modulus_weight * r_score.norm(dim=-1))
 
 
-MODELS = {"TransE": TransE, "RotatE": RotatE, "HAKE": HAKE}
+class CompoundE(KGEModel):
+    # h' = translate(rotate(scale(h))), relation: [translation; scale; phase]
+    rel_mult = 5
+
+    def __init__(self, num_entity, num_relation, dim, gamma=12.0, epsilon=2.0):
+        super().__init__(num_entity, num_relation, dim, gamma, epsilon)
+        with torch.no_grad():
+            self.relation_embedding[:, dim:2 * dim] = 1.0
+
+    @property
+    def hidden(self) -> int:
+        return self.dim // 2
+
+    def score(self, h, r, t):
+        d = self.dim
+        trans, scale, phase = r[..., :d], r[..., d:2 * d], r[..., 2 * d:]
+        x, y = (h * scale).chunk(2, dim=-1)
+        phase = phase / (self.embedding_range / math.pi)
+        cos, sin = torch.cos(phase), torch.sin(phase)
+        h = torch.cat([x * cos - y * sin, x * sin + y * cos], dim=-1) + trans
+        return self.gamma - torch.norm(h - t, p=1, dim=-1)
+
+
+MODELS = {"TransE": TransE, "RotatE": RotatE, "HAKE": HAKE, "CompoundE": CompoundE}
